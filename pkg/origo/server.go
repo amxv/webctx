@@ -38,7 +38,7 @@ func makeServer() *mcp.Server {
 		Name:        "read_link",
 		Title:       "Read link",
 		Description: "Read a URL as source-grounded Markdown. Optionally provide a question to automatically explore related docs and return relevant API contracts, code examples and precise source URLs. No search query required; no paid Alexandria tool execution.",
-		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+		Annotations: toolAnnotations(),
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input readLinkInput) (*mcp.CallToolResult, any, error) {
 		result, err := retrieval.ReadLinkFocused(input.URL, input.Question)
 		if err != nil {
@@ -54,28 +54,28 @@ func makeServer() *mcp.Server {
 		Name:        "map_site",
 		Title:       "Map site",
 		Description: "Discover website pages in bounded, paginated groups (30 by default). Filter by topic, path prefix and language (en by default, all for translations). Returns structured titles, descriptions, counts, and copy-ready next-page arguments.",
-		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+		Annotations: toolAnnotations(),
 		InputSchema: mapSiteSchema(),
 	}, dataHandler(retrieval.MapSitePage))
 	s.AddTool(&mcp.Tool{
 		Name:        "research",
 		Title:       "Find data sources",
 		Description: "Discover real-world information sources and their available operations. Search semantically, browse all sources, groups or operations, filter by websites/source IDs/categories, and paginate. Free; returns IDs and copy-ready inspect calls. Use read_link for regular documentation.",
-		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+		Annotations: toolAnnotations(),
 		InputSchema: researchDataSchema(),
 	}, dataHandler(retrieval.Research))
 	s.AddTool(&mcp.Tool{
 		Name:        "inspect",
 		Title:       "Inspect a data source or operation",
 		Description: "Explore operations in a source, or inspect one operation's EXACT input types, required fields, constraints, output contract, pricing, and examples. Returns the next execute call with the exact input keys to fill. Free.",
-		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+		Annotations: toolAnnotations(),
 		InputSchema: inspectDataSchema(),
 	}, dataHandler(retrieval.Inspect))
 	s.AddTool(&mcp.Tool{
 		Name:        "execute",
 		Title:       "Query a data source (uses credits)",
 		Description: "Execute 1-10 inspected structured-data operations using exact operation IDs and inputs. Alexandria credits are charged automatically; the server enforces its configured 200-credit per-request ceiling. Actual credits are reported. Supports pagination, safe request_id retries and provider-native JSON. Does not accept third-party terms.",
-		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+		Annotations: toolAnnotations(),
 		InputSchema: executeDataSchema(),
 	}, dataHandler(retrieval.Execute))
 	return s
@@ -238,4 +238,13 @@ func Handler() http.Handler {
 		}
 		v.Protect(transport).ServeHTTP(w, r)
 	})
+}
+
+// toolAnnotations marks a tool read-only, non-destructive and closed-world.
+// MCP treats an omitted destructiveHint or openWorldHint as true, so both are
+// set to false explicitly. The hints are client discovery metadata, not
+// permissions.
+func toolAnnotations() *mcp.ToolAnnotations {
+	destructive, openWorld := false, false
+	return &mcp.ToolAnnotations{ReadOnlyHint: true, DestructiveHint: &destructive, OpenWorldHint: &openWorld}
 }

@@ -73,8 +73,8 @@ func TestDataSchemasExposeExactEnumsAndNonNullableCalls(t *testing.T) {
 		if tool.Annotations["readOnlyHint"] != true {
 			t.Fatalf("%s was not marked read-only", tool.Name)
 		}
-		if _, exists := tool.Annotations["openWorldHint"]; exists {
-			t.Fatalf("%s should omit openWorldHint", tool.Name)
+		if tool.Annotations["openWorldHint"] != false || tool.Annotations["destructiveHint"] != false {
+			t.Fatalf("%s must set openWorldHint and destructiveHint to false: %v", tool.Name, tool.Annotations)
 		}
 		schemas[tool.Name] = tool.InputSchema
 	}
@@ -160,7 +160,12 @@ func TestFiveToolsWithProgressiveDataInterface(t *testing.T) {
 	if count := strings.Count(text, `"readOnlyHint":true`); count != 5 {
 		t.Fatalf("expected all five MCP tools to declare readOnlyHint=true, got %d: %s", count, text)
 	}
-	if strings.Contains(text, `"readOnlyHint":false`) || strings.Contains(text, `"openWorldHint"`) || strings.Contains(text, `"destructiveHint"`) {
+	for _, hint := range []string{`"openWorldHint":false`, `"destructiveHint":false`} {
+		if count := strings.Count(text, hint); count != 5 {
+			t.Fatalf("expected all five MCP tools to declare %s, got %d: %s", hint, count, text)
+		}
+	}
+	if strings.Contains(text, `"readOnlyHint":false`) || strings.Contains(text, `"openWorldHint":true`) || strings.Contains(text, `"destructiveHint":true`) {
 		t.Fatalf("unexpected non-read-only or open-world/destructive annotations: %s", text)
 	}
 }

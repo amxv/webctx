@@ -11,6 +11,7 @@ This changelog tracks code and product changes in webctx. It intentionally skips
 ## Unreleased
 
 - **Origo now uses OAuth instead of a URL key.** Connect clients to `https://api.origo.ashray.xyz/mcp` with OAuth; sign-in goes through the owner's keymaster authorization server. `?key=` URLs and `ORIGO_API_KEY` no longer authenticate. Upgrade: set `KEYMASTER_ISSUER`, `MCP_RESOURCE_URL` and `KEYMASTER_OWNER_SUBJECT` on the Origo deployment, reconnect each client, then delete `ORIGO_API_KEY`. See [Origo technical reference](/docs/origo-reference).
+- Origo tools now declare `destructiveHint: false` and `openWorldHint: false` explicitly. They were omitted before, which MCP clients read as true.
 
 ## 0.3.2 - 2026-11-19
 

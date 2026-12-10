@@ -30,7 +30,7 @@ Origo runs as a stateless Go function, so it does not require a persistent MCP s
 | `inspect` | `inspect` | Returns input/output contract and price. |
 | `execute` | `execute` | May spend Alexandria credits. |
 
-The tools advertise the MCP `readOnlyHint`, but **`execute` can still trigger paid provider calls**. Inspect the contract and price before using it.
+The tools advertise MCP `readOnlyHint: true`, `destructiveHint: false` and `openWorldHint: false`, but **`execute` can still trigger paid provider calls**. Inspect the contract and price before using it.
 
 ## URL retrieval strategy
 
