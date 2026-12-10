@@ -21,7 +21,7 @@ func toolResponse(t *testing.T, name string, args any, id int) map[string]any {
 	if err != nil {
 		t.Fatal(err)
 	}
-	response := request(t, "secret", string(command))
+	response := request(t, validToken, string(command))
 	if response.Code != 200 {
 		t.Fatalf("MCP status %d: %s", response.Code, response.Body.String())
 	}
@@ -40,7 +40,7 @@ func toolResponse(t *testing.T, name string, args any, id int) map[string]any {
 }
 
 func TestDataToolErrorsAreActionableStructuredMCPResults(t *testing.T) {
-	t.Setenv("ORIGO_API_KEY", "secret")
+	testIssuer(t)
 	for _, tc := range []struct {
 		name  string
 		input map[string]any
@@ -67,7 +67,7 @@ func TestDataToolErrorsAreActionableStructuredMCPResults(t *testing.T) {
 }
 
 func TestAuditMCPRejectsZeroLimitAndInvalidSourceURLsWithoutExceptions(t *testing.T) {
-	t.Setenv("ORIGO_API_KEY", "secret")
+	testIssuer(t)
 	for _, tt := range []struct {
 		name string
 		args map[string]any
@@ -94,7 +94,7 @@ func TestAuditMCPRejectsZeroLimitAndInvalidSourceURLsWithoutExceptions(t *testin
 }
 
 func TestDataToolResearchInspectExecuteOverHTTP(t *testing.T) {
-	t.Setenv("ORIGO_API_KEY", "secret")
+	testIssuer(t)
 	t.Setenv("FIRECRAWL_API_KEY", "test")
 	original := http.DefaultClient
 	t.Cleanup(func() { http.DefaultClient = original })

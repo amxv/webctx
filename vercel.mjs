@@ -12,7 +12,12 @@ export const config = origo
       // It is Go-only and the monorepo intentionally has no root package.json.
       installCommand: '',
       functions: { 'api/*.go': { maxDuration: 300 } },
-      rewrites: [{ source: '/mcp', destination: '/api/mcp' }],
+      rewrites: [
+        { source: '/mcp', destination: '/api/mcp' },
+        // keymaster protected resource metadata (RFC 9728), served by the same function.
+        { source: '/.well-known/oauth-protected-resource', destination: '/api/mcp?keymaster=metadata' },
+        { source: '/.well-known/oauth-protected-resource/mcp', destination: '/api/mcp?keymaster=metadata' }
+      ],
       git: { deploymentEnabled: false }
     }
   : {

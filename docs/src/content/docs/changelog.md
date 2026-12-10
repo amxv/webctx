@@ -8,6 +8,10 @@ summary: Version-by-version changes for the webctx CLI.
 
 This changelog tracks code and product changes in webctx. It intentionally skips docs-site-only updates.
 
+## Unreleased
+
+- **Origo now uses OAuth instead of a URL key.** Connect clients to `https://api.origo.ashray.xyz/mcp` with OAuth; sign-in goes through the owner's keymaster authorization server. `?key=` URLs and `ORIGO_API_KEY` no longer authenticate. Upgrade: set `KEYMASTER_ISSUER`, `MCP_RESOURCE_URL` and `KEYMASTER_OWNER_SUBJECT` on the Origo deployment, reconnect each client, then delete `ORIGO_API_KEY`. See [Origo technical reference](/docs/origo-reference).
+
 ## 0.3.2 - 2026-11-19
 
 - `read-link` now returns within about 30 seconds instead of blocking agents for minutes on slow Firecrawl scrapes. The quick attempt passes Firecrawl an explicit timeout, so a timed-out scrape stops on Firecrawl's side and is not billed.

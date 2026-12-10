@@ -5,13 +5,12 @@ package origo
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/json"
 	"net/http"
-	"os"
 	"strings"
+	"sync"
 
+	"github.com/amxv/webctx/pkg/keymaster"
 	"github.com/amxv/webctx/pkg/retrieval"
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -187,31 +186,56 @@ var transport = mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server {
 	return makeServer()
 }, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
 
+// keymasterConfig reads KEYMASTER_ISSUER, MCP_RESOURCE_URL and
+// KEYMASTER_OWNER_SUBJECT. Tests replace it with a test issuer.
+var keymasterConfig = keymaster.ConfigFromEnv
+
+// verifiers keeps one verifier per configuration so a warm function instance
+// reuses its cached keymaster signing keys across requests.
+var verifiers struct {
+	sync.Mutex
+	key string
+	v   *keymaster.Verifier
+}
+
+func verifier() (*keymaster.Verifier, error) {
+	config, err := keymasterConfig()
+	if err != nil {
+		return nil, err
+	}
+	key := strings.Join([]string{config.Issuer, config.Resource, config.OwnerSubject, string(config.JWKS)}, "\x00")
+	verifiers.Lock()
+	defer verifiers.Unlock()
+	if verifiers.v != nil && verifiers.key == key {
+		return verifiers.v, nil
+	}
+	v, err := keymaster.New(config)
+	if err != nil {
+		return nil, err
+	}
+	verifiers.key, verifiers.v = key, v
+	return v, nil
+}
+
+// Handler serves protected resource metadata and the MCP endpoint, which
+// requires a keymaster access token issued for this server. Missing or invalid
+// configuration fails closed.
 func Handler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Robots-Tag", "noindex")
-		secret := strings.TrimSpace(os.Getenv("ORIGO_API_KEY"))
-		if secret == "" {
+		v, err := verifier()
+		if err != nil {
 			http.Error(w, "MCP endpoint not configured", http.StatusServiceUnavailable)
 			return
 		}
-		keys := r.URL.Query()["key"]
-		if len(keys) != 1 || !validKey(secret, keys[0]) {
-			http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		// Vercel rewrites the metadata paths to this function with a marker.
+		if r.URL.Query().Get("keymaster") == "metadata" || v.IsMetadataPath(r.URL.Path) {
+			v.MetadataHandler().ServeHTTP(w, r)
 			return
 		}
-		transport.ServeHTTP(w, r)
+		v.Protect(transport).ServeHTTP(w, r)
 	})
-}
-
-func validKey(expected, supplied string) bool {
-	if supplied == "" {
-		return false
-	}
-	want := sha256.Sum256([]byte(expected))
-	got := sha256.Sum256([]byte(supplied))
-	return subtle.ConstantTimeCompare(want[:], got[:]) == 1
 }

@@ -2,7 +2,9 @@ package origo
 
 import (
 	"context"
+
 	"encoding/json"
+	"github.com/amxv/webctx/pkg/keymaster"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -10,13 +12,36 @@ import (
 	"time"
 )
 
-func request(t *testing.T, key, body string) *httptest.ResponseRecorder {
+const testResource = "https://api.origo.ashray.xyz/mcp"
+
+// validToken stands for a fresh valid token from the current test issuer.
+const validToken = "valid-test-token"
+
+var currentIssuer *keymaster.TestIssuer
+
+// testIssuer makes Handler trust a fresh in-memory keymaster issuer.
+func testIssuer(t *testing.T) *keymaster.TestIssuer {
 	t.Helper()
-	path := "/mcp"
-	if key != "" {
-		path += "?key=" + key
+	issuer, err := keymaster.NewTestIssuer(testResource)
+	if err != nil {
+		t.Fatal(err)
 	}
-	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+	previous := keymasterConfig
+	keymasterConfig = func() (keymaster.Config, error) { return issuer.Config(), nil }
+	currentIssuer = issuer
+	t.Cleanup(func() { keymasterConfig, currentIssuer = previous, nil })
+	return issuer
+}
+
+func request(t *testing.T, token, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	if token == validToken {
+		token = currentIssuer.Token(nil)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(body))
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json, text/event-stream")
 	req.Header.Set("Mcp-Protocol-Version", "2025-11-25")
@@ -26,8 +51,8 @@ func request(t *testing.T, key, body string) *httptest.ResponseRecorder {
 }
 
 func TestDataSchemasExposeExactEnumsAndNonNullableCalls(t *testing.T) {
-	t.Setenv("ORIGO_API_KEY", "secret")
-	result := request(t, "secret", `{"jsonrpc":"2.0","id":12,"method":"tools/list","params":{}}`)
+	testIssuer(t)
+	result := request(t, validToken, `{"jsonrpc":"2.0","id":12,"method":"tools/list","params":{}}`)
 	if result.Code != 200 {
 		t.Fatalf("tools/list failed: %s", result.Body.String())
 	}
@@ -76,34 +101,50 @@ func TestDataSchemasExposeExactEnumsAndNonNullableCalls(t *testing.T) {
 	}
 }
 
-func TestServerRequiresConfiguredKey(t *testing.T) {
-	t.Setenv("ORIGO_API_KEY", "")
-	response := request(t, "somekey", `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`)
+func TestServerRequiresKeymasterConfiguration(t *testing.T) {
+	for name, value := range map[string]string{"KEYMASTER_ISSUER": "", "MCP_RESOURCE_URL": testResource, "KEYMASTER_OWNER_SUBJECT": "owner"} {
+		t.Setenv(name, value)
+	}
+	response := request(t, "", `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`)
 	if response.Code != http.StatusServiceUnavailable {
-		t.Fatalf("without a configured key: expected 503, got %d", response.Code)
+		t.Fatalf("without keymaster configuration: expected 503, got %d", response.Code)
 	}
 }
 
 func TestServerAuthentication(t *testing.T) {
-	t.Setenv("ORIGO_API_KEY", "secret")
-	for _, key := range []string{"", "wrong"} {
-		response := request(t, key, `{}`)
-		if response.Code != http.StatusUnauthorized {
-			t.Fatalf("key %q: expected 401, got %d", key, response.Code)
+	issuer := testIssuer(t)
+	for _, token := range []string{"", "wrong", issuer.Token(map[string]any{"aud": "https://other.example.com/mcp"})} {
+		response := request(t, token, `{}`)
+		if response.Code != http.StatusUnauthorized || !strings.Contains(response.Header().Get("WWW-Authenticate"), `resource_metadata="https://api.origo.ashray.xyz/.well-known/oauth-protected-resource/mcp"`) {
+			t.Fatalf("token %q: expected a 401 challenge, got %d %v", token, response.Code, response.Header())
 		}
 		if response.Header().Get("Cache-Control") != "no-store" {
 			t.Fatalf("no-store header missing")
 		}
 	}
-	response := request(t, "secret", `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}`)
+	// The old URL key no longer authenticates anything.
+	legacy := httptest.NewRequest(http.MethodPost, "/mcp?key=old-secret", strings.NewReader(`{}`))
+	recorder := httptest.NewRecorder()
+	Handler().ServeHTTP(recorder, legacy)
+	if recorder.Code != http.StatusUnauthorized {
+		t.Fatalf("legacy key URL: expected 401, got %d", recorder.Code)
+	}
+	for _, path := range []string{"/.well-known/oauth-protected-resource/mcp", "/api/mcp?keymaster=metadata"} {
+		recorder := httptest.NewRecorder()
+		Handler().ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
+		if recorder.Code != http.StatusOK || !strings.Contains(recorder.Body.String(), `"resource":"https://api.origo.ashray.xyz/mcp"`) {
+			t.Fatalf("metadata %s: %d %s", path, recorder.Code, recorder.Body.String())
+		}
+	}
+	response := request(t, validToken, `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}`)
 	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"name":"origo"`) {
 		t.Fatalf("initialize failed: %d %s", response.Code, response.Body.String())
 	}
 }
 
 func TestFiveToolsWithProgressiveDataInterface(t *testing.T) {
-	t.Setenv("ORIGO_API_KEY", "secret")
-	response := request(t, "secret", `{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}`)
+	testIssuer(t)
+	response := request(t, validToken, `{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}`)
 	if response.Code != http.StatusOK {
 		t.Fatalf("tools/list failed: %d %s", response.Code, response.Body.String())
 	}
@@ -125,8 +166,8 @@ func TestFiveToolsWithProgressiveDataInterface(t *testing.T) {
 }
 
 func TestQuestionIsOptionalOnReadLinkOnly(t *testing.T) {
-	t.Setenv("ORIGO_API_KEY", "secret")
-	response := request(t, "secret", `{"jsonrpc":"2.0","id":4,"method":"tools/list","params":{}}`)
+	testIssuer(t)
+	response := request(t, validToken, `{"jsonrpc":"2.0","id":4,"method":"tools/list","params":{}}`)
 	if response.Code != http.StatusOK {
 		t.Fatalf("list tools: %s", response.Body.String())
 	}
@@ -137,14 +178,15 @@ func TestQuestionIsOptionalOnReadLinkOnly(t *testing.T) {
 }
 
 func TestStaticToolsDoNotKeepSubscriptionsOpen(t *testing.T) {
-	t.Setenv("ORIGO_API_KEY", "secret")
+	testIssuer(t)
 	const meta = `"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},"io.modelcontextprotocol/clientCapabilities":{}`
 	post := func(method, params string) *httptest.ResponseRecorder {
 		t.Helper()
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 		defer cancel()
-		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/mcp?key=secret",
+		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/mcp",
 			strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"`+method+`","params":`+params+`}`))
+		req.Header.Set("Authorization", "Bearer "+currentIssuer.Token(nil))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Accept", "application/json, text/event-stream")
 		req.Header.Set("Mcp-Protocol-Version", "2026-07-28")

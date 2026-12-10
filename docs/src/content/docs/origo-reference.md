@@ -11,12 +11,14 @@ summary: How the hosted MCP interface is secured and operated.
 ## Endpoint and access
 
 ```text
-https://api.origo.ashray.xyz/mcp?key=<your-private-key>
+https://api.origo.ashray.xyz/mcp
 ```
 
-An Origo deployment must have its own `ORIGO_API_KEY`. Treat the full URL as a credential: query parameters can end up in logs, analytics, clipboard histories, and copied links. Do not embed this URL in public documentation, screenshots, or version control.
+Origo is an OAuth 2.1 protected resource of the deployment owner's **keymaster** authorization server. Every request needs `Authorization: Bearer` with a keymaster access token whose audience is exactly this URL and whose subject is the configured owner. An unauthenticated request gets `401` with `WWW-Authenticate: Bearer resource_metadata=".../.well-known/oauth-protected-resource/mcp", scope="mcp"`, which MCP clients follow to sign in. Tokens in the query string, including the former `?key=` URLs, are refused.
 
-Origo runs as a stateless Go function, so it does not require a persistent MCP session store. A client needs an access key to use the hosted endpoint.
+The protected resource metadata is served at `/.well-known/oauth-protected-resource` and `/.well-known/oauth-protected-resource/mcp`. A deployment needs three non-secret production variables: `KEYMASTER_ISSUER`, `MCP_RESOURCE_URL` (`https://api.origo.ashray.xyz/mcp`) and `KEYMASTER_OWNER_SUBJECT`. Missing or invalid configuration returns `503`. Token verification is offline against keymaster's published keys; a revoked connection stops within an hour.
+
+Origo runs as a stateless Go function, so it does not require a persistent MCP session store.
 
 ## Tool behavior
 

@@ -54,7 +54,11 @@ test('both Vercel project configurations disable Git auto-deploy and ignored bui
     assert.equal(Object.hasOwn(origo.config, 'ignoreCommand'), false);
     assert.equal(origo.config.installCommand, '', 'Go-only Origo must skip the old Bun install override');
     assert.equal(origo.config.framework, null);
-    assert.deepEqual(origo.config.rewrites, [{ source: '/mcp', destination: '/api/mcp' }]);
+    assert.deepEqual(origo.config.rewrites, [
+      { source: '/mcp', destination: '/api/mcp' },
+      { source: '/.well-known/oauth-protected-resource', destination: '/api/mcp?keymaster=metadata' },
+      { source: '/.well-known/oauth-protected-resource/mcp', destination: '/api/mcp?keymaster=metadata' }
+    ]);
     assert.equal(origo.config.functions['api/*.go'].maxDuration, 300);
   } finally {
     if (previous === undefined) delete process.env.ORIGO_DEPLOYMENT;

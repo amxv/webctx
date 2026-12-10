@@ -22,13 +22,13 @@ The CLI's federated `search` command is **not** available through Origo.
 
 ## Connect
 
-Configure a Streamable HTTP MCP connection in your client using the access URL provided for your Origo deployment:
+Add Origo to your MCP client as a Streamable HTTP server with this URL and **OAuth** authentication:
 
 ```text
-https://api.origo.ashray.xyz/mcp?key=<your-private-key>
+https://api.origo.ashray.xyz/mcp
 ```
 
-You need a valid Origo access key. Treat the **entire URL as a secret**, since its query string contains the key. Do not post it publicly or paste it into ordinary browser links.
+The URL contains no secret. When you connect, your client opens the deployment owner's keymaster sign-in; after the owner approves that client, it receives a one-hour token for Origo only and refreshes it automatically. In ChatGPT, choose **OAuth** when adding the custom MCP server. In Claude, add a custom connector and leave the OAuth client ID and secret empty.
 
 ## Example workflow
 
