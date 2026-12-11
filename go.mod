@@ -3,7 +3,7 @@ module github.com/amxv/webctx
 go 1.26.0
 
 require (
-	github.com/amxv/keymaster v0.1.0
+	github.com/amxv/keymaster v0.2.0
 	github.com/google/jsonschema-go v0.4.3
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 	golang.org/x/sync v0.20.0

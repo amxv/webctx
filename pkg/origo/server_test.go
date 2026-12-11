@@ -102,7 +102,7 @@ func TestDataSchemasExposeExactEnumsAndNonNullableCalls(t *testing.T) {
 }
 
 func TestServerRequiresKeymasterConfiguration(t *testing.T) {
-	for name, value := range map[string]string{"KEYMASTER_ISSUER": "", "MCP_RESOURCE_URL": testResource, "KEYMASTER_OWNER_SUBJECT": "owner"} {
+	for name, value := range map[string]string{"KEYMASTER_URL": "", "MCP_RESOURCE_URL": testResource} {
 		t.Setenv(name, value)
 	}
 	response := request(t, "", `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`)

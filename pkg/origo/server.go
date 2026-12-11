@@ -186,8 +186,7 @@ var transport = mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server {
 	return makeServer()
 }, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
 
-// keymasterConfig reads KEYMASTER_ISSUER, MCP_RESOURCE_URL and
-// KEYMASTER_OWNER_SUBJECT. Tests replace it with a test issuer.
+// keymasterConfig reads KEYMASTER_URL and MCP_RESOURCE_URL. Tests replace it with a test issuer.
 var keymasterConfig = keymaster.ConfigFromEnv
 
 // verifiers keeps one verifier per configuration so a warm function instance
@@ -203,7 +202,7 @@ func verifier() (*keymaster.Verifier, error) {
 	if err != nil {
 		return nil, err
 	}
-	key := strings.Join([]string{config.Issuer, config.Resource, config.OwnerSubject, string(config.JWKS)}, "\x00")
+	key := strings.Join([]string{config.Issuer, config.Resource, string(config.JWKS)}, "\x00")
 	verifiers.Lock()
 	defer verifiers.Unlock()
 	if verifiers.v != nil && verifiers.key == key {
