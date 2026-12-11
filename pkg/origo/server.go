@@ -10,7 +10,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/amxv/webctx/pkg/keymaster"
+	keymaster "github.com/amxv/keymaster/resource"
 	"github.com/amxv/webctx/pkg/retrieval"
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"

@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"encoding/json"
-	"github.com/amxv/webctx/pkg/keymaster"
+	keymaster "github.com/amxv/keymaster/resource"
 	"net/http"
 	"net/http/httptest"
 	"strings"
