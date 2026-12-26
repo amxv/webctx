@@ -4,7 +4,7 @@ const test = require("node:test");
 const { resolvePlatform, releaseAssetName } = require("./postinstall.js");
 
 const releaseTargets = [
-  ["darwin", "x64", "darwin", "amd64", "webctx_darwin_amd64"],
+  ["darwin", "x64", "darwin", "arm64", "webctx_darwin_arm64"],
   ["darwin", "arm64", "darwin", "arm64", "webctx_darwin_arm64"],
   ["linux", "x64", "linux", "amd64", "webctx_linux_amd64"],
   ["linux", "arm64", "linux", "arm64", "webctx_linux_arm64"],

@@ -23,7 +23,7 @@ help:
 	@echo "  make docs-check   - check Astro docs from docs/"
 	@echo "  make docs-build   - build the Astro docs site"
 	@echo "  make build        - build local binary to dist/webctx"
-	@echo "  make build-all    - build release binaries for 7 target platforms"
+	@echo "  make build-all    - build release binaries for 6 target platforms"
 	@echo "  make install-local - install CLI to ~/.local/bin/webctx"
 	@echo "  make clean        - remove generated build and package artifacts"
 	@echo "  make release-tag  - create and push git tag (requires VERSION=x.y.z)"
@@ -55,7 +55,7 @@ build:
 
 build-all:
 	@mkdir -p $(DIST_DIR)
-	@for target in "darwin amd64" "darwin arm64" "linux amd64" "linux arm64" "windows 386" "windows amd64" "windows arm64"; do \
+	@for target in "darwin arm64" "linux amd64" "linux arm64" "windows 386" "windows amd64" "windows arm64"; do \
 		set -- $$target; \
 		GOOS=$$1; GOARCH=$$2; \
 		EXT=""; \

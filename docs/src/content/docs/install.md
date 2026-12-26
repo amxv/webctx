@@ -21,7 +21,7 @@ Choose your platform from [GitHub Releases](https://github.com/amxv/webctx/relea
 
 | Operating system | Architectures |
 | --- | --- |
-| macOS | Intel (x64), Apple Silicon (ARM64) |
+| macOS | Apple silicon (ARM64) |
 | Linux | x64, ARM64 |
 | Windows | x86 (32-bit), x64, ARM64 |
 
